@@ -63,7 +63,7 @@ darkflow/
 
 ```bash
 # Repoyu klonla
-git clone https://github.com/KULLANICI_ADI/darkflow.git
+git clone https://github.com/bayramkotan/darkflow.git
 cd darkflow
 
 # DarkFlow.html dosyasını tarayıcıda aç
@@ -80,7 +80,7 @@ xdg-open DarkFlow.html      # Linux
 
 ```bash
 # Repoyu klonla
-git clone https://github.com/KULLANICI_ADI/darkflow.git
+git clone https://github.com/bayramkotan/darkflow.git
 cd darkflow
 
 # Bağımlılıkları yükle
@@ -188,7 +188,7 @@ npm install -D gh-pages
 **`package.json`'a ekle:**
 ```json
 {
-  "homepage": "https://KULLANICI_ADI.github.io/darkflow",
+  "homepage": "https://bayramkotan.github.io/darkflow",
   "scripts": {
     "predeploy": "npm run build",
     "deploy": "gh-pages -d dist"
