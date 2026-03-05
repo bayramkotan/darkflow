@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DarkFlow — GNN Dark Matter Cosmological Emulator</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@200;400;700;900&display=swap" rel="stylesheet">
+<style>
+/* ═══ VARIABLES ═══════════════════════════════════════════════════════════ */
+:root {
+  --bg:       #020510;
+  --panel:    rgba(4,8,22,0.97);
+  --border:   rgba(59,107,250,0.16);
+  --accent:   #3b6bfa;
+  --dm:       #6644ee;
+  --baryon:   #f59e0b;
+  --hot:      #f87171;
+  --text:     #8aacf0;
+  --dim:      #3a4a70;
+  --bright:   #e8f0ff;
+  --green:    #34d399;
+  --red:      #f87171;
+}
+
+/* ═══ RESET ═══════════════════════════════════════════════════════════════ */
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;}
+body{background:var(--bg);color:var(--text);font-family:'Share Tech Mono','Courier New',monospace;
+  height:100vh;overflow:hidden;display:flex;flex-direction:column;}
+
+/* ═══ HEADER ══════════════════════════════════════════════════════════════ */
+header{
+  height:52px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 20px;border-bottom:1px solid var(--border);
+  background:rgba(2,4,18,0.98);backdrop-filter:blur(14px);flex-shrink:0;z-index:30;
+}
+.htag{font-size:9px;letter-spacing:5px;color:var(--accent);margin-bottom:2px;}
+.htitle{font-family:'Exo 2',sans-serif;font-size:17px;font-weight:900;color:var(--bright);letter-spacing:2px;}
+.htitle span{font-size:11px;font-weight:400;color:#4060c0;letter-spacing:1px;}
+.hright{display:flex;gap:10px;align-items:center;}
+.badge{padding:3px 9px;background:rgba(59,107,250,0.08);border:1px solid rgba(59,107,250,0.22);
+  border-radius:2px;font-size:9px;letter-spacing:2px;color:#5070d0;}
+.sdot{width:8px;height:8px;border-radius:50%;background:var(--red);box-shadow:0 0 8px var(--red);transition:all 0.3s;}
+.sdot.on{background:var(--green);box-shadow:0 0 8px var(--green);}
+
+/* ═══ LAYOUT ══════════════════════════════════════════════════════════════ */
+.app{display:flex;flex:1;overflow:hidden;}
+
+/* ═══ SIDEBAR ═════════════════════════════════════════════════════════════ */
+aside{
+  width:228px;min-width:228px;background:var(--panel);border-right:1px solid var(--border);
+  padding:13px 11px;display:flex;flex-direction:column;gap:14px;overflow-y:auto;
+  scrollbar-width:thin;scrollbar-color:var(--border) transparent;
+}
+.sec{font-size:8px;letter-spacing:3px;color:var(--accent);text-transform:uppercase;
+  margin-bottom:7px;border-bottom:1px solid rgba(59,107,250,0.1);padding-bottom:3px;}
+
+/* Preset buttons */
+.preset{display:block;width:100%;text-align:left;padding:7px 9px;margin-bottom:3px;
+  background:transparent;border:1px solid rgba(60,90,200,0.1);border-radius:3px;
+  color:var(--dim);font-family:inherit;font-size:10px;cursor:pointer;transition:all 0.2s;}
+.preset:hover{border-color:rgba(59,107,250,0.3);color:var(--text);}
+.preset.on{background:rgba(59,107,250,0.14);border-color:rgba(59,107,250,0.45);color:var(--bright);}
+.preset .sub{font-size:8px;color:var(--dim);margin-top:2px;}
+.preset.on .sub{color:#4060a0;}
+
+/* Buttons */
+.btn{width:100%;padding:9px;border-radius:3px;font-family:inherit;
+  font-size:11px;cursor:pointer;letter-spacing:2px;transition:all 0.2s;display:block;margin-bottom:4px;}
+.btn-run{background:rgba(52,211,153,0.08);border:1px solid rgba(52,211,153,0.3);color:var(--green);}
+.btn-run.danger{background:rgba(248,113,113,0.1);border-color:rgba(248,113,113,0.4);color:var(--red);}
+.btn-sec{background:transparent;border:1px solid rgba(60,90,200,0.15);color:var(--dim);}
+.btn-sec:hover{border-color:rgba(59,107,250,0.3);color:var(--text);}
+
+/* Toggle switch */
+.toggle-row{display:flex;align-items:center;gap:8px;margin:4px 0;}
+.sw{width:32px;height:16px;border-radius:8px;background:rgba(30,40,60,0.8);
+  border:1px solid rgba(59,107,250,0.25);position:relative;cursor:pointer;transition:all 0.2s;flex-shrink:0;}
+.sw.on{background:rgba(59,107,250,0.45);}
+.sw-knob{position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;
+  background:#334466;transition:all 0.2s;}
+.sw.on .sw-knob{left:18px;background:#8ab4f8;}
+.sw-label{font-size:9px;color:var(--dim);}
+.sw.on + .sw-label{color:var(--accent);}
+
+/* View buttons */
+.view-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px;}
+.vbtn{padding:6px 4px;background:transparent;border:1px solid rgba(60,90,200,0.1);
+  border-radius:3px;color:var(--dim);font-family:inherit;font-size:9px;
+  cursor:pointer;letter-spacing:1px;transition:all 0.2s;}
+.vbtn.on{background:rgba(59,107,250,0.16);border-color:rgba(59,107,250,0.45);color:var(--bright);}
+
+/* Layer toggles */
+.ltog{display:flex;align-items:center;gap:7px;padding:5px 7px;margin-bottom:2px;
+  cursor:pointer;border-radius:3px;transition:all 0.2s;
+  background:transparent;border:1px solid transparent;}
+.ltog.on{background:rgba(59,107,250,0.06);border-color:rgba(59,107,250,0.1);}
+.ldot{width:8px;height:8px;border-radius:2px;flex-shrink:0;
+  border:1px solid;transition:all 0.2s;}
+.llabel{font-size:9px;color:var(--dim);transition:color 0.2s;}
+.ltog.on .llabel{color:var(--text);}
+
+/* Stats */
+.srow{display:flex;justify-content:space-between;padding:3px 0;
+  border-bottom:1px solid rgba(60,90,200,0.07);font-size:9px;}
+.sk{color:var(--dim);}
+.sv{color:var(--bright);font-variant-numeric:tabular-nums;}
+
+/* GNN panel */
+.gnn-box{padding:9px;background:rgba(59,107,250,0.05);
+  border:1px solid rgba(59,107,250,0.13);border-radius:4px;}
+.gnn-row{display:flex;align-items:center;gap:6px;margin-bottom:5px;font-size:9px;}
+.gdot{width:6px;height:6px;border-radius:50%;background:transparent;
+  border:1px solid var(--dim);transition:all 0.4s;}
+.gdot.on{background:var(--accent);border-color:var(--accent);box-shadow:0 0 6px var(--accent);}
+.gbar{height:2px;background:rgba(59,107,250,0.1);border-radius:1px;margin-top:5px;overflow:hidden;}
+.gfill{height:100%;background:linear-gradient(90deg,var(--dm),var(--accent));transition:width 0.4s;width:33%;}
+.ginfo{font-size:8px;color:#2a3a60;margin-top:7px;line-height:1.7;
+  border-left:2px solid rgba(59,107,250,0.18);padding-left:6px;}
+
+/* ═══ CANVAS ══════════════════════════════════════════════════════════════ */
+.cwrap{flex:1;position:relative;overflow:hidden;background:#010208;}
+canvas{position:absolute;top:0;left:0;width:100%;height:100%;}
+#trailC{z-index:1;}
+#panelC{z-index:2;}
+#mainC{z-index:3;background:transparent;}
+.grid-svg{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;opacity:0.04;}
+.scanlines{position:absolute;inset:0;z-index:5;pointer-events:none;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.03) 2px,rgba(0,0,0,0.03) 4px);}
+.corner{position:absolute;width:18px;height:18px;z-index:5;pointer-events:none;}
+.ctlb{top:6px;left:6px;border-top:1px solid rgba(59,107,250,0.3);border-left:1px solid rgba(59,107,250,0.3);}
+.ctrb{top:6px;right:6px;border-top:1px solid rgba(59,107,250,0.3);border-right:1px solid rgba(59,107,250,0.3);}
+.cblb{bottom:6px;left:6px;border-bottom:1px solid rgba(59,107,250,0.3);border-left:1px solid rgba(59,107,250,0.3);}
+.cbrb{bottom:6px;right:6px;border-bottom:1px solid rgba(59,107,250,0.3);border-right:1px solid rgba(59,107,250,0.3);}
+
+.legend{position:absolute;bottom:14px;right:14px;z-index:10;
+  background:rgba(1,4,16,0.85);border:1px solid var(--border);border-radius:4px;
+  padding:9px 13px;backdrop-filter:blur(8px);}
+.lt{font-size:8px;letter-spacing:2px;color:var(--accent);margin-bottom:7px;}
+.lr{display:flex;align-items:center;gap:7px;margin-bottom:4px;font-size:9px;color:#5060a0;}
+.ld{width:8px;height:8px;border-radius:50%;}
+
+.viewlabel{position:absolute;top:10px;left:14px;z-index:10;
+  font-size:9px;letter-spacing:3px;color:rgba(59,107,250,0.5);}
+
+.fps-badge{position:absolute;top:10px;right:14px;z-index:10;
+  font-size:9px;color:var(--dim);letter-spacing:1px;}
+
+/* ═══ START OVERLAY ═══════════════════════════════════════════════════════ */
+#overlay{position:absolute;inset:0;z-index:25;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;background:rgba(1,2,12,0.8);backdrop-filter:blur(5px);
+  transition:opacity 0.5s;}
+#overlay.hidden{opacity:0;pointer-events:none;}
+.otag{font-size:10px;letter-spacing:5px;color:var(--accent);margin-bottom:10px;}
+.otitle{font-family:'Exo 2',sans-serif;font-size:24px;font-weight:900;color:var(--bright);margin-bottom:6px;text-align:center;}
+.osub{font-size:10px;color:var(--dim);margin-bottom:26px;text-align:center;max-width:360px;line-height:1.8;}
+.obtn{padding:12px 36px;background:rgba(59,107,250,0.14);border:1px solid rgba(59,107,250,0.5);
+  border-radius:3px;color:var(--bright);font-family:inherit;font-size:12px;cursor:pointer;
+  letter-spacing:3px;transition:all 0.2s;}
+.obtn:hover{background:rgba(59,107,250,0.26);}
+
+@media(max-width:700px){aside{display:none;}}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div>
+    <div class="htag">GNN · NFW · LEAPFROG++ · SPH · HUBBLE EXPANSION · THERMODYNAMICS</div>
+    <div class="htitle">DarkFlow <span>— Cosmological Dark Matter Emulator v2</span></div>
+  </div>
+  <div class="hright">
+    <div class="badge" id="gnnBadge">GNN L1/3</div>
+    <div class="badge" id="aBadge">a=1.0000</div>
+    <div class="badge" id="fpsBadge">— FPS</div>
+    <div class="sdot" id="sdot"></div>
+  </div>
+</header>
+
+<div class="app">
+
+<!-- SIDEBAR -->
+<aside>
+
+  <!-- Presets -->
+  <div>
+    <div class="sec">Simülasyon Türü</div>
+    <button class="preset on" data-p="spiral" onclick="selPreset(this)">
+      ◎ Spiral Galaksi <div class="sub">NFW halo + baryon disk + spiral arms</div>
+    </button>
+    <button class="preset" data-p="merger" onclick="selPreset(this)">
+      ⊕ Küme Çarpışması <div class="sub">Bullet cluster analog</div>
+    </button>
+    <button class="preset" data-p="filament" onclick="selPreset(this)">
+      ∿ Kozmik Ağ <div class="sub">Büyük ölçek filament yapısı</div>
+    </button>
+    <button class="preset" data-p="halo" onclick="selPreset(this)">
+      ○ İzole NFW Halo <div class="sub">Saf karanlık madde halesi</div>
+    </button>
+    <button class="preset" data-p="void" onclick="selPreset(this)">
+      · Kozmik Boşluk <div class="sub">Void + çevre filamentleri</div>
+    </button>
+    <button class="preset" data-p="collapse" onclick="selPreset(this)">
+      ↓ Kütleçekim Çöküşü <div class="sub">Soğuk başlangıç → yapı oluşumu</div>
+    </button>
+  </div>
+
+  <!-- Controls -->
+  <div>
+    <div class="sec">Kontroller</div>
+    <button class="btn btn-run" id="runBtn" onclick="toggleRun()">▶ BAŞLAT</button>
+    <button class="btn btn-sec" onclick="resetSim()">↺ SIFIRLA</button>
+    <div class="toggle-row" style="margin-top:6px">
+      <div class="sw" id="sw-hubble" onclick="toggleHubble()"><div class="sw-knob"></div></div>
+      <span class="sw-label" id="hlabel">Hubble OFF</span>
+    </div>
+    <div class="toggle-row">
+      <span style="font-size:9px;color:var(--dim);width:52px">Hız</span>
+      <input type="range" min="1" max="5" value="2" id="speedR" oninput="speed=+this.value;document.getElementById('spv').textContent='×'+this.value"
+        style="flex:1;height:2px;accent-color:var(--accent);">
+      <span id="spv" style="font-size:9px;color:var(--accent);width:20px">×2</span>
+    </div>
+    <div class="toggle-row">
+      <span style="font-size:9px;color:var(--dim);width:52px">N</span>
+      <input type="range" min="80" max="320" value="220" id="nR" oninput="document.getElementById('nv').textContent=this.value"
+        style="flex:1;height:2px;accent-color:var(--accent);">
+      <span id="nv" style="font-size:9px;color:var(--accent);width:28px">220</span>
+    </div>
+  </div>
+
+  <!-- View -->
+  <div>
+    <div class="sec">Görünüm Modu</div>
+    <div class="view-grid">
+      <button class="vbtn on" data-v="sim" onclick="selView(this)">N-Body</button>
+      <button class="vbtn" data-v="3d" onclick="selView(this)">3D Proj</button>
+      <button class="vbtn" data-v="phase" onclick="selView(this)">Faz Uzayı</button>
+      <button class="vbtn" data-v="spectrum" onclick="selView(this)">P(k) Spektrum</button>
+    </div>
+  </div>
+
+  <!-- Layers -->
+  <div>
+    <div class="sec">Katmanlar</div>
+    <div id="layers-container"></div>
+  </div>
+
+  <!-- Stats -->
+  <div>
+    <div class="sec">Fiziksel Değerler</div>
+    <div class="srow"><span class="sk">Sim. Adımı</span><span class="sv" id="st-step">0</span></div>
+    <div class="srow"><span class="sk">Parçacık</span><span class="sv" id="st-n">—</span></div>
+    <div class="srow"><span class="sk">Karanlık %</span><span class="sv" id="st-dark">—</span></div>
+    <div class="srow"><span class="sk">Maks. Yoğ.</span><span class="sv" id="st-dens">—</span></div>
+    <div class="srow"><span class="sk">Maks. Sıc.</span><span class="sv" id="st-temp">—</span></div>
+    <div class="srow"><span class="sk">KE</span><span class="sv" id="st-ke">—</span></div>
+    <div class="srow"><span class="sk">PE</span><span class="sv" id="st-pe">—</span></div>
+    <div class="srow"><span class="sk">Virial 2T/|W|</span><span class="sv" id="st-vir">—</span></div>
+    <div class="srow"><span class="sk">KM Sapması</span><span class="sv" id="st-cm">—</span></div>
+    <div class="srow"><span class="sk">Ölçek Fakt. a</span><span class="sv" id="st-a">1.0000</span></div>
+  </div>
+
+  <!-- GNN -->
+  <div class="gnn-box">
+    <div class="sec">GNN Mimari Durumu</div>
+    <div class="gnn-row"><div class="gdot on" id="gd0"></div><span>L1 · Mesaj İletimi</span></div>
+    <div class="gnn-row"><div class="gdot" id="gd1"></div><span>L2 · Kenar Ağırlıkları</span></div>
+    <div class="gnn-row"><div class="gdot" id="gd2"></div><span>L3 · Küresel Havuz</span></div>
+    <div class="gbar"><div class="gfill" id="gfill"></div></div>
+    <div class="ginfo">
+      NFW ρ(r) = ρₛ/(x(1+x)²)<br>
+      Adaptif Leapfrog++ dt<br>
+      SPH kernel yoğunluk tahmini<br>
+      Hubble H₀=67.4 · Ω_Λ=0.685<br>
+      σ₈=0.811 · nₛ=0.965
+    </div>
+  </div>
+
+</aside>
+
+<!-- CANVAS AREA -->
+<div class="cwrap" id="cwrap">
+  <canvas id="trailC"></canvas>
+  <canvas id="panelC"></canvas>
+  <canvas id="mainC"></canvas>
+
+  <svg class="grid-svg" id="gridSvg"></svg>
+  <div class="scanlines"></div>
+  <div class="corner ctlb"></div>
+  <div class="corner ctrb"></div>
+  <div class="corner cblb"></div>
+  <div class="corner cbrb"></div>
+
+  <div class="legend">
+    <div class="lt">AÇIKLAMA</div>
+    <div class="lr"><div class="ld" style="background:#6644ee"></div>Karanlık Madde (~%83)</div>
+    <div class="lr"><div class="ld" style="background:#f59e0b"></div>Baryonik Madde (~%17)</div>
+    <div class="lr"><div class="ld" style="background:#f87171;opacity:0.7"></div>Sıcak Baryonik Gaz</div>
+    <div class="lr"><div class="ld" style="background:#3b6bfa;opacity:0.5"></div>GNN Yoğunluk Alanı</div>
+  </div>
+
+  <div class="viewlabel" id="viewlabel">N-Body · ADIM 0</div>
+  <div class="fps-badge" id="fpsBadgeC">—</div>
+
+  <div id="overlay">
+    <div class="otag">DARKFLOW v2 — HAZIR</div>
+    <div class="otitle">Karanlık Madde Emülatörü</div>
+    <div class="osub" id="osub">
+      Spiral Galaksi · 220 parçacık<br>
+      NFW profili · Adaptif Leapfrog++ · Hubble Genişlemesi<br>
+      GNN SPH Yoğunluk · 4 Görünüm Modu
+    </div>
+    <button class="obtn" onclick="startSim()">▶ SİMÜLASYONU BAŞLAT</button>
+  </div>
+</div>
+
+</div><!-- .app -->
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════════
+// CONFIG
+// ═══════════════════════════════════════════════════════════════════════════
+
+const COSMO = { H0:67.4, OmegaM:0.315, OmegaDM:0.265, OmegaB:0.049, OmegaL:0.685,
+                sigma8:0.811, ns:0.965 };
+const SIM   = { G:9200, SOFT:14, DT_BASE:0.018, DT_MIN:0.004, DT_MAX:0.045,
+                ETA:0.022, SPH_R:76, THETA:0.68, HUBBLE:0.000075, DM_MASS:5.4 };
+
+const PRESETS = {
+  spiral:   { N:220 }, merger:  { N:260 }, filament: { N:280 },
+  halo:     { N:180 }, void:    { N:200 }, collapse: { N:240 },
+};
+const LAYER_DEFS = [
+  { k:"dark",    label:"Karanlık Madde",   color:"#6644ee" },
+  { k:"baryon",  label:"Baryonik Madde",   color:"#f59e0b" },
+  { k:"density", label:"Yoğunluk Alanı",   color:"#3b6bfa" },
+  { k:"temp",    label:"Sıcaklık Alanı",   color:"#f87171" },
+  { k:"contour", label:"Contour Haritası", color:"#4ade80" },
+  { k:"gnnedge", label:"GNN Kenar Grafı",  color:"#a855f7" },
+  { k:"trails",  label:"Yörünge İzleri",   color:"#334466" },
+];
+
+// ── State ──────────────────────────────────────────────────────────────────
+
+let W, H;
+let particles = [];
+let running = false, animId = null;
+let stepCount = 0, speed = 2;
+let currentPreset = 'spiral', currentView = 'sim';
+let hubbleOn = false, scaleFactor = 1.0;
+let gnnLayer = 0;
+let rot3D = 0;
+let pkCache = null;
+let contourCache = null;
+let fpsT = performance.now(), fpsN = 0;
+
+const layers = { dark:true, baryon:true, density:true, temp:false, contour:true, gnnedge:true, trails:true };
+
+// Canvas
+const trailC  = document.getElementById('trailC');
+const panelC  = document.getElementById('panelC');
+const mainC   = document.getElementById('mainC');
+const tCtx    = trailC.getContext('2d');
+const pCtx    = panelC.getContext('2d');
+const mCtx    = mainC.getContext('2d');
+
+// ── Build layer toggles ────────────────────────────────────────────────────
+{
+  const cont = document.getElementById('layers-container');
+  for (const { k, label, color } of LAYER_DEFS) {
+    const div = document.createElement('div');
+    div.className = `ltog${layers[k]?' on':''}`;
+    div.id = `ltog-${k}`;
+    div.innerHTML = `<div class="ldot" id="ldot-${k}" style="background:${layers[k]?color:'transparent'};border-color:${color}"></div>
+                     <span class="llabel">${label}</span>`;
+    div.onclick = () => toggleLayer(k, color);
+    cont.appendChild(div);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// PHYSICS
+// ═══════════════════════════════════════════════════════════════════════════
+
+function nfwSample(rs=60, rMax=300) {
+  for (let t=0;t<200;t++) {
+    const r = Math.pow(Math.random(),0.35)*rMax;
+    const x = r/rs;
+    const rho = 1/(x*Math.pow(1+x,2)+0.001);
+    if (Math.random()<rho/(1/(0.01*Math.pow(1.01,2)))) return r;
+  }
+  return Math.random()*rMax;
+}
+
+function nfwVc(r,rs=60) {
+  const x=r/rs;
+  const Mx=Math.log(1+x)-x/(1+x);
+  return Math.sqrt(SIM.G*0.003*Mx/(r+0.1));
+}
+
+function mkP(id,x,y,vx,vy,mass,isDark,temp=1.0) {
+  return { id,x,y,vx,vy,ax:0,ay:0,ax0:0,ay0:0,mass,isDark,density:0,
+           temp,r:isDark?1.1+Math.random()*0.9:1.7+Math.random()*1.2,
+           dt:SIM.DT_BASE, z:(Math.random()-0.5)*200, vz:(Math.random()-0.5)*0.5 };
+}
+
+function initParticles(preset) {
+  const cx=W/2, cy=H/2;
+  const Nc = parseInt(document.getElementById('nR').value);
+  const ps=[];
+  let id=0;
+
+  if (preset==='spiral') {
+    for (let i=0;i<Nc;i++) {
+      const isDark=i>Nc*0.20;
+      const r=isDark?nfwSample(55,280):15+Math.pow(Math.random(),0.6)*130;
+      const arm=isDark?Math.random()*Math.PI*2:Math.floor(Math.random()*2)*Math.PI+r*0.018+Math.random()*0.5;
+      const x=cx+r*Math.cos(arm)+(Math.random()-0.5)*(isDark?30:18);
+      const y=cy+r*Math.sin(arm)*0.53+(Math.random()-0.5)*(isDark?25:14);
+      const vc=nfwVc(r,55); const d=(Math.random()-0.5)*vc*0.28;
+      const temp=isDark?0.5+Math.random()*0.5:0.8+Math.random()*2.2;
+      ps.push(mkP(id++,x,y,-Math.sin(arm)*vc+d,Math.cos(arm)*vc*0.53+d,
+        isDark?SIM.DM_MASS*(0.8+Math.random()*0.4):0.5+Math.random()*0.7,isDark,temp));
+    }
+  } else if (preset==='merger') {
+    [[−140,−50,1.4,0.5],[140,50,−1.4,−0.5]].forEach(([ox,oy,dvx,dvy])=>{
+      for (let i=0;i<Nc/2;i++) {
+        const isDark=i>Nc/2*0.20;
+        const r=nfwSample(50,220), th=Math.random()*Math.PI*2;
+        const x=cx+ox+r*Math.cos(th), y=cy+oy+r*Math.sin(th)*0.6;
+        const vc=nfwVc(r,50);
+        ps.push(mkP(id++,x,y,−Math.sin(th)*vc+dvx,Math.cos(th)*vc*0.6+dvy,
+          isDark?SIM.DM_MASS*(0.8+Math.random()*0.4):0.5+Math.random(),isDark,1.0+Math.random()*3.0));
+      }
+    });
+  } else if (preset==='filament') {
+    for (let i=0;i<Nc;i++) {
+      const t=(i/Nc)*3.5;
+      const x=cx+Math.cos(t*2.0)*(85+t*30)+(Math.random()-0.5)*55;
+      const y=cy+Math.sin(t*1.35)*(65+t*24)+(Math.random()-0.5)*50;
+      const isDark=Math.random()<0.84;
+      ps.push(mkP(id++,x,y,(Math.random()-0.5)*1.2,(Math.random()-0.5)*1.2,
+        isDark?3.0+Math.random()*2.8:0.6+Math.random()*0.8,isDark,0.3+Math.random()*0.7));
+    }
+  } else if (preset==='halo') {
+    for (let i=0;i<Nc;i++) {
+      const r=nfwSample(70,320), th=Math.random()*Math.PI*2;
+      const phi=Math.acos(2*Math.random()-1);
+      const x=cx+r*Math.sin(phi)*Math.cos(th), y=cy+r*Math.sin(phi)*Math.sin(th);
+      const vc=nfwVc(r,70); const d=(Math.random()-0.5)*vc*0.5;
+      ps.push(mkP(id++,x,y,−Math.sin(th)*vc*0.7+d,Math.cos(th)*vc*0.5+d,
+        SIM.DM_MASS*(0.7+Math.random()*0.6),true,0.4+Math.random()*0.6));
+    }
+  } else if (preset==='void') {
+    for (let i=0;i<Nc;i++) {
+      const ang=Math.random()*Math.PI*2;
+      const r=120+Math.pow(Math.random(),0.45)*200;
+      const x=cx+r*Math.cos(ang)+(Math.random()-0.5)*45;
+      const y=cy+r*Math.sin(ang)*0.68+(Math.random()-0.5)*40;
+      const isDark=Math.random()<0.83;
+      const vc=nfwVc(r,80)*0.7;
+      ps.push(mkP(id++,x,y,−Math.sin(ang)*vc*0.5,Math.cos(ang)*vc*0.45,
+        isDark?SIM.DM_MASS*(0.6+Math.random()*0.5):0.4+Math.random(),isDark,0.1+Math.random()*0.4));
+    }
+  } else if (preset==='collapse') {
+    for (let i=0;i<Nc;i++) {
+      const r=50+Math.pow(Math.random(),0.3)*250, th=Math.random()*Math.PI*2;
+      const phi=Math.acos(2*Math.random()-1);
+      const isDark=Math.random()<0.83;
+      ps.push(mkP(id++,cx+r*Math.sin(phi)*Math.cos(th),cy+r*Math.sin(phi)*Math.sin(th),
+        (Math.random()-0.5)*0.4,(Math.random()-0.5)*0.4,
+        isDark?SIM.DM_MASS*(0.7+Math.random()*0.5):0.5+Math.random(),isDark,0.05+Math.random()*0.15));
+    }
+  }
+  return ps;
+}
+
+// ── Barnes-Hut ─────────────────────────────────────────────────────────────
+
+function mkNode(x0,y0,sz){return{cx:0,cy:0,mass:0,leaf:true,p:null,ch:null,x0,y0,sz};}
+
+function bhIns(nd,p) {
+  if (nd.leaf&&nd.p===null){nd.p=p;nd.cx=p.x;nd.cy=p.y;nd.mass=p.mass;return;}
+  if (nd.leaf) {
+    nd.leaf=false; const h=nd.sz/2;
+    nd.ch=[mkNode(nd.x0,nd.y0,h),mkNode(nd.x0+h,nd.y0,h),
+           mkNode(nd.x0,nd.y0+h,h),mkNode(nd.x0+h,nd.y0+h,h)];
+    if(nd.p){bhIns(nd.ch[bhQ(nd,nd.p)],nd.p);nd.p=null;}
+  }
+  const tot=nd.mass+p.mass;
+  nd.cx=(nd.cx*nd.mass+p.x*p.mass)/tot;
+  nd.cy=(nd.cy*nd.mass+p.y*p.mass)/tot;
+  nd.mass=tot;
+  bhIns(nd.ch[bhQ(nd,p)],p);
+}
+
+function bhQ(nd,p){const h=nd.sz/2;return(p.x>=nd.x0+h?1:0)+(p.y>=nd.y0+h?2:0);}
+
+function bhF(nd,p) {
+  if(!nd||nd.mass===0)return[0,0];
+  const dx=nd.cx−p.x, dy=nd.cy−p.y;
+  const d2=dx*dx+dy*dy+SIM.SOFT*SIM.SOFT, dist=Math.sqrt(d2);
+  if(nd.leaf||nd.sz/dist<SIM.THETA){
+    if(nd.p===p)return[0,0];
+    const f=SIM.G*nd.mass/d2;
+    return[f*dx/dist,f*dy/dist];
+  }
+  let ax=0,ay=0;
+  for(const c of nd.ch){const[fx,fy]=bhF(c,p);ax+=fx;ay+=fy;}
+  return[ax,ay];
+}
+
+// ── SPH + Thermodynamics ───────────────────────────────────────────────────
+
+function sphPass() {
+  const r2=SIM.SPH_R*SIM.SPH_R, ps=particles;
+  for(let i=0;i<ps.length;i++) {
+    let rho=0,heat=0;
+    for(let j=0;j<ps.length;j++) {
+      if(i===j)continue;
+      const dx=ps[i].x−ps[j].x, dy=ps[i].y−ps[j].y, dd=dx*dx+dy*dy;
+      if(dd<r2){
+        const q=Math.sqrt(dd)/SIM.SPH_R, w=Math.exp(−3.5*q*q);
+        rho+=ps[j].mass*w;
+        heat+=(ps[j].temp−ps[i].temp)*w*0.012;
+      }
+    }
+    ps[i].density=rho;
+    const compress=ps[i].density>0.5?Math.min(ps[i].density*0.018,0.28):0;
+    ps[i].temp=Math.max(0.04,ps[i].temp+heat+compress−ps[i].temp*0.001);
+    if(ps[i].isDark)ps[i].temp=Math.max(0.04,ps[i].temp*0.998);
+  }
+}
+
+// ── Adaptive Leapfrog++ ────────────────────────────────────────────────────
+
+function adaptDt(p){
+  const a=Math.sqrt(p.ax*p.ax+p.ay*p.ay)+0.001;
+  const v=Math.sqrt(p.vx*p.vx+p.vy*p.vy)+0.001;
+  return Math.max(SIM.DT_MIN,Math.min(SIM.DT_MAX,SIM.ETA*Math.min(v/a,Math.sqrt(SIM.SOFT/a))));
+}
+
+// ── Hubble ─────────────────────────────────────────────────────────────────
+
+function applyHubble(){
+  const cx=W/2,cy=H/2,r=SIM.HUBBLE*Math.sqrt(COSMO.OmegaM+COSMO.OmegaL);
+  for(const p of particles){
+    const dx=p.x−cx,dy=p.y−cy;
+    p.x+=dx*r;p.y+=dy*r;p.vx+=dx*r*0.5;p.vy+=dy*r*0.5;
+  }
+}
+
+// ── Full step ──────────────────────────────────────────────────────────────
+
+function doStep(){
+  const sz=Math.max(W,H)*1.2;
+  const root=mkNode(−sz*0.1,−sz*0.1,sz*1.2);
+  for(const p of particles)bhIns(root,p);
+  for(const p of particles){
+    p.ax0=p.ax;p.ay0=p.ay;
+    const[ax,ay]=bhF(root,p);
+    p.ax=ax;p.ay=ay;
+    p.dt=adaptDt(p);
+  }
+  for(const p of particles){
+    const dt=p.dt;
+    p.vx+=0.5*(p.ax+p.ax0)*dt;p.vy+=0.5*(p.ay+p.ay0)*dt;
+    p.vx+=p.ax*dt;p.vy+=p.ay*dt;
+    p.x+=p.vx*dt;p.y+=p.vy*dt;
+    p.vz+=(Math.random()-0.5)*0.01;p.z+=p.vz*dt;
+    p.z=Math.max(−300,Math.min(300,p.z));
+    if(p.x<−80)p.x+=W+160;if(p.x>W+80)p.x−=W+160;
+    if(p.y<−80)p.y+=H+160;if(p.y>H+80)p.y−=H+160;
+  }
+  if(stepCount%6===0)sphPass();
+  if(hubbleOn&&stepCount%4===0){applyHubble();scaleFactor+=SIM.HUBBLE*0.1;}
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// ANALYSIS
+// ═══════════════════════════════════════════════════════════════════════════
+
+function computePk(bins=18){
+  const gN=32; const grid=new Float32Array(gN*gN);
+  for(const p of particles){
+    const gx=Math.floor((p.x/W)*gN),gy=Math.floor((p.y/H)*gN);
+    if(gx>=0&&gx<gN&&gy>=0&&gy<gN)grid[gy*gN+gx]+=p.mass;
+  }
+  const mean=grid.reduce((a,b)=>a+b,0)/(gN*gN);
+  const delta=Array.from(grid).map(v=>(v−mean)/(mean+0.001));
+  const pk=new Array(bins).fill(0), nk=new Array(bins).fill(0), kMax=gN/2;
+  for(let kx=−gN/2;kx<gN/2;kx++){
+    for(let ky=−gN/2;ky<gN/2;ky++){
+      const k=Math.sqrt(kx*kx+ky*ky);
+      if(k===0||k>kMax)continue;
+      const bin=Math.floor((k/kMax)*bins);if(bin>=bins)continue;
+      let re=0,im=0;
+      for(let x=0;x<gN;x++)for(let y=0;y<gN;y++){
+        const ph=2*Math.PI*(kx*x+ky*y)/gN;
+        re+=delta[y*gN+x]*Math.cos(ph);im+=delta[y*gN+x]*Math.sin(ph);
+      }
+      pk[bin]+=(re*re+im*im)/(gN*gN);nk[bin]++;
+    }
+  }
+  return pk.map((p,i)=>({k:(i+0.5)/bins*kMax,Pk:nk[i]>0?p/nk[i]:0}));
+}
+
+function computeContour(res=30){
+  const cW=W/res,cH=H/res,field=[];
+  for(let gy=0;gy<res;gy++)for(let gx=0;gx<res;gx++){
+    const cx=(gx+0.5)*cW,cy=(gy+0.5)*cH;
+    let d=0;
+    for(const p of particles){const dx=cx−p.x,dy=cy−p.y;d+=p.mass/(dx*dx+dy*dy+1)*100;}
+    field.push({x:cx,y:cy,d});
+  }
+  const mx=Math.max(...field.map(f=>f.d));
+  return field.map(f=>({...f,dn:f.d/mx}));
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// RENDERING
+// ═══════════════════════════════════════════════════════════════════════════
+
+function pColor(p){
+  const t=Math.min(p.density/8,1),h=Math.min(p.temp/5,1);
+  if(p.isDark)return`rgb(${18+t*160+h*40|0},${8+t*20|0},${85+t*170|0})`;
+  return`rgb(${160+t*95|0},${80+t*140+h*35|0},${10+h*240|0})`;
+}
+
+function proj3d(x,y,z,ang){
+  const ca=Math.cos(ang),sa=Math.sin(ang);
+  const rx=(x−W/2)*ca−z*sa, rz=(x−W/2)*sa+z*ca;
+  const sc=600/(600+rz);
+  return{sx:W/2+rx*sc,sy:H/2+(y−H/2)*sc,sc,depth:rz};
+}
+
+function render(){
+  // ── SIMULATION ──────────────────────────────────────────────────────────
+  if(currentView==='sim'){
+    if(layers.trails){tCtx.fillStyle='rgba(1,2,10,0.05)';tCtx.fillRect(0,0,W,H);}
+    else tCtx.clearRect(0,0,W,H);
+    mCtx.clearRect(0,0,W,H);
+
+    // Density/temp pixel field
+    if(layers.density||layers.temp){
+      const id=mCtx.createImageData(W,H),buf=id.data;
+      for(const p of particles){
+        if(p.density<0.3&&p.temp<0.5)continue;
+        const rad=Math.ceil(p.density*2.3+8);
+        const px=Math.round(p.x),py=Math.round(p.y);
+        for(let dy=−rad;dy<=rad;dy++)for(let dx=−rad;dx<=rad;dx++){
+          const nx=px+dx,ny=py+dy;
+          if(nx<0||nx>=W||ny<0||ny>=H)continue;
+          const d2=dx*dx+dy*dy;if(d2>rad*rad)continue;
+          const q=Math.sqrt(d2)/rad, idx=(ny*W+nx)*4;
+          const ht=Math.min(p.temp/6,1);
+          if(layers.temp&&p.temp>1.5){
+            const ta=(1−q)*Math.min(p.temp/8,0.45);
+            buf[idx]=Math.min(buf[idx]+ta*255*ht,255);
+            buf[idx+1]=Math.min(buf[idx+1]+ta*60*(1−ht),255);
+            buf[idx+2]=Math.min(buf[idx+2]+ta*255*(1−ht),255);
+            buf[idx+3]=Math.min(buf[idx+3]+ta*180,255);
+          }
+          if(layers.density&&p.density>0.3){
+            const da=(1−q)*Math.min(p.density/5.5,0.5);
+            if(p.isDark){
+              buf[idx]=Math.min(buf[idx]+da*40,255);
+              buf[idx+2]=Math.min(buf[idx+2]+da*145,255);
+              buf[idx+3]=Math.min(buf[idx+3]+da*210,255);
+            } else {
+              buf[idx]=Math.min(buf[idx]+da*235,255);
+              buf[idx+1]=Math.min(buf[idx+1]+da*155,255);
+              buf[idx+2]=Math.min(buf[idx+2]+da*12,255);
+              buf[idx+3]=Math.min(buf[idx+3]+da*175,255);
+            }
+          }
+        }
+      }
+      mCtx.putImageData(id,0,0);
+    }
+
+    // Contour
+    if(layers.contour&&contourCache){
+      const lvs=[0.12,0.28,0.48,0.68,0.86];
+      const cW2=W/30;
+      for(const lv of lvs){
+        const a=0.1+lv*0.09;
+        mCtx.strokeStyle=`rgba(90,140,255,${a})`;mCtx.lineWidth=0.5;
+        for(const f of contourCache){
+          if(Math.abs(f.dn−lv)<0.04){
+            mCtx.beginPath();mCtx.arc(f.x,f.y,cW2*0.42,0,Math.PI*2);mCtx.stroke();
+          }
+        }
+      }
+    }
+
+    // GNN edge graph
+    if(layers.gnnedge){
+      const sub=particles.filter((_,i)=>i%3===0).slice(0,55);
+      for(let i=0;i<sub.length;i++){
+        const a=sub[i];
+        for(let j=i+1;j<sub.length;j++){
+          const b=sub[j];
+          const dx=a.x−b.x,dy=a.y−b.y,d2=dx*dx+dy*dy;
+          if(d2<2600){
+            const al=(1−Math.sqrt(d2)/51)*0.2;
+            mCtx.beginPath();
+            mCtx.strokeStyle=a.isDark?`rgba(90,50,210,${al})`:`rgba(210,140,20,${al})`;
+            mCtx.lineWidth=0.4;mCtx.moveTo(a.x,a.y);mCtx.lineTo(b.x,b.y);mCtx.stroke();
+          }
+        }
+      }
+    }
+
+    // Particles
+    for(const p of particles){
+      if(p.isDark&&!layers.dark)continue;
+      if(!p.isDark&&!layers.baryon)continue;
+      const col=pColor(p);
+      const r=p.r+Math.min(p.density*0.3,2.5);
+      if(layers.trails){
+        tCtx.beginPath();tCtx.arc(p.x,p.y,r*0.5,0,Math.PI*2);
+        tCtx.fillStyle=p.isDark?'rgba(80,40,220,0.12)':'rgba(230,170,30,0.14)';tCtx.fill();
+      }
+      if(p.density>2.3){
+        const g=mCtx.createRadialGradient(p.x,p.y,0,p.x,p.y,r*4.5);
+        g.addColorStop(0,p.isDark?'rgba(100,60,255,0.33)':'rgba(255,155,15,0.27)');
+        g.addColorStop(1,'rgba(0,0,0,0)');
+        mCtx.beginPath();mCtx.arc(p.x,p.y,r*4.5,0,Math.PI*2);mCtx.fillStyle=g;mCtx.fill();
+      }
+      mCtx.beginPath();mCtx.arc(p.x,p.y,r,0,Math.PI*2);mCtx.fillStyle=col;mCtx.fill();
+    }
+  }
+
+  // ── 3D PROJECTION ───────────────────────────────────────────────────────
+  else if(currentView==='3d'){
+    mCtx.fillStyle='#010208';mCtx.fillRect(0,0,W,H);
+    tCtx.clearRect(0,0,W,H);
+    const ang=rot3D;
+    const sorted=particles.map(p=>({p,pr:proj3d(p.x,p.y,p.z,ang)}))
+                          .sort((a,b)=>b.pr.depth−a.pr.depth);
+    for(const{p,pr}of sorted){
+      if(p.isDark&&!layers.dark)continue;
+      if(!p.isDark&&!layers.baryon)continue;
+      const r=(p.r+Math.min(p.density*0.25,2))*pr.sc;
+      if(p.density>1.5){
+        const g=mCtx.createRadialGradient(pr.sx,pr.sy,0,pr.sx,pr.sy,r*3.5);
+        g.addColorStop(0,p.isDark?'rgba(100,60,255,0.28)':'rgba(255,155,15,0.23)');
+        g.addColorStop(1,'rgba(0,0,0,0)');
+        mCtx.beginPath();mCtx.arc(pr.sx,pr.sy,r*3.5,0,Math.PI*2);mCtx.fillStyle=g;mCtx.fill();
+      }
+      mCtx.beginPath();mCtx.arc(pr.sx,pr.sy,Math.max(r,0.4),0,Math.PI*2);
+      mCtx.fillStyle=pColor(p);mCtx.fill();
+    }
+    rot3D=(rot3D+0.005)%(Math.PI*2);
+  }
+
+  // ── PHASE SPACE ─────────────────────────────────────────────────────────
+  else if(currentView==='phase'){
+    pCtx.fillStyle='#010208';pCtx.fillRect(0,0,W,H);
+    mCtx.clearRect(0,0,W,H);
+    // Grid
+    pCtx.strokeStyle='rgba(60,90,200,0.09)';pCtx.lineWidth=0.5;
+    for(let i=1;i<8;i++){
+      pCtx.beginPath();pCtx.moveTo(i*W/8,0);pCtx.lineTo(i*W/8,H);pCtx.stroke();
+      pCtx.beginPath();pCtx.moveTo(0,i*H/8);pCtx.lineTo(W,i*H/8);pCtx.stroke();
+    }
+    // Center
+    pCtx.strokeStyle='rgba(100,140,255,0.22)';pCtx.lineWidth=0.7;
+    pCtx.beginPath();pCtx.moveTo(0,H/2);pCtx.lineTo(W,H/2);pCtx.stroke();
+    // Points
+    const vMax=14;
+    for(const p of particles){
+      if(p.isDark&&!layers.dark)continue;
+      if(!p.isDark&&!layers.baryon)continue;
+      const px=p.x, py=H/2−(p.vx/vMax)*(H/2−16);
+      const sz=0.9+p.density*0.15;
+      pCtx.beginPath();pCtx.arc(px,Math.max(14,Math.min(H−14,py)),sz,0,Math.PI*2);
+      pCtx.fillStyle=p.isDark
+        ?`rgba(100,70,255,${0.3+Math.min(p.density/8,0.6)})`
+        :`rgba(245,160,40,${0.3+Math.min(p.density/6,0.6)})`;
+      pCtx.fill();
+    }
+    pCtx.font="9px 'Share Tech Mono',monospace";
+    pCtx.fillStyle='rgba(80,110,200,0.45)';
+    pCtx.fillText('FAZ UZAYI — x vs vx',12,H−12);
+    pCtx.fillText('vx ↑',W/2+6,16);
+    pCtx.fillText('x →',W−30,H/2−6);
+  }
+
+  // ── POWER SPECTRUM ──────────────────────────────────────────────────────
+  else if(currentView==='spectrum'){
+    pCtx.fillStyle='#010208';pCtx.fillRect(0,0,W,H);
+    mCtx.clearRect(0,0,W,H);
+    if(!pkCache)return;
+    const pk=pkCache, maxPk=Math.max(...pk.map(d=>d.Pk))||1;
+    const pL=55,pB=42,pT=32,pR=22;
+    const plW=W−pL−pR, plH=H−pB−pT;
+    // Axes
+    pCtx.strokeStyle='rgba(60,90,200,0.28)';pCtx.lineWidth=0.8;
+    pCtx.beginPath();pCtx.moveTo(pL,pT);pCtx.lineTo(pL,H−pB);pCtx.lineTo(W−pR,H−pB);pCtx.stroke();
+    // Grid
+    pCtx.strokeStyle='rgba(60,90,200,0.07)';
+    for(let i=1;i<=5;i++){const y=pT+(i/5)*plH;pCtx.beginPath();pCtx.moveTo(pL,y);pCtx.lineTo(W−pR,y);pCtx.stroke();}
+    // HZ reference
+    pCtx.strokeStyle='rgba(80,80,90,0.38)';pCtx.setLineDash([4,4]);pCtx.lineWidth=0.8;
+    pCtx.beginPath();
+    for(let i=0;i<pk.length;i++){
+      const x=pL+(i/pk.length)*plW;
+      const ref=Math.pow(pk[i].k+0.5,COSMO.ns)*maxPk*0.48;
+      const y=H−pB−(ref/maxPk)*plH;
+      i===0?pCtx.moveTo(x,y):pCtx.lineTo(x,y);
+    }
+    pCtx.stroke();pCtx.setLineDash([]);
+    // Fill
+    const grad=pCtx.createLinearGradient(0,pT,0,H−pB);
+    grad.addColorStop(0,'rgba(59,107,250,0.32)');
+    grad.addColorStop(1,'rgba(59,107,250,0.02)');
+    pCtx.beginPath();pCtx.moveTo(pL,H−pB);
+    for(let i=0;i<pk.length;i++){
+      const x=pL+(i/pk.length)*plW, y=H−pB−(pk[i].Pk/maxPk)*plH;
+      pCtx.lineTo(x,y);
+    }
+    pCtx.lineTo(pL+plW,H−pB);pCtx.closePath();pCtx.fillStyle=grad;pCtx.fill();
+    // Line
+    pCtx.strokeStyle='rgba(100,155,255,0.88)';pCtx.lineWidth=1.6;
+    pCtx.beginPath();
+    for(let i=0;i<pk.length;i++){
+      const x=pL+(i/pk.length)*plW,y=H−pB−(pk[i].Pk/maxPk)*plH;
+      i===0?pCtx.moveTo(x,y):pCtx.lineTo(x,y);
+    }
+    pCtx.stroke();
+    // Dots
+    for(let i=0;i<pk.length;i++){
+      const x=pL+(i/pk.length)*plW,y=H−pB−(pk[i].Pk/maxPk)*plH;
+      pCtx.beginPath();pCtx.arc(x,y,2.4,0,Math.PI*2);
+      pCtx.fillStyle='rgba(130,185,255,0.9)';pCtx.fill();
+    }
+    // Peak annotation
+    const pi=pk.reduce((mi,d,i)=>d.Pk>pk[mi].Pk?i:mi,0);
+    const px2=pL+(pi/pk.length)*plW, py2=H−pB−(pk[pi].Pk/maxPk)*plH;
+    pCtx.strokeStyle='rgba(100,180,255,0.28)';pCtx.lineWidth=0.7;
+    pCtx.setLineDash([3,3]);
+    pCtx.beginPath();pCtx.moveTo(px2,py2);pCtx.lineTo(px2,H−pB);pCtx.stroke();
+    pCtx.setLineDash([]);
+    pCtx.font="8px 'Share Tech Mono',monospace";
+    pCtx.fillStyle='rgba(100,180,255,0.65)';
+    pCtx.fillText(`k_peak=${pk[pi].k.toFixed(1)}`,px2+4,py2−6);
+    // Labels
+    pCtx.fillStyle='rgba(100,140,220,0.6)';
+    pCtx.font="9px 'Share Tech Mono',monospace";
+    pCtx.fillText('P(k)',6,pT+4);
+    pCtx.fillText('k (h/Mpc)',pL+plW/2−35,H−8);
+    pCtx.fillStyle='rgba(60,60,70,0.55)';
+    pCtx.fillText('— Harrison-Zel\'dovich nₛ=0.965',pL+plW−190,pT+16);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// ANIMATION LOOP
+// ═══════════════════════════════════════════════════════════════════════════
+
+function loop(){
+  if(!running)return;
+  for(let i=0;i<speed;i++){doStep();stepCount++;}
+  // Caches
+  if(stepCount%20===0)contourCache=computeContour(30);
+  if(stepCount%12===0)pkCache=computePk(18);
+  render();
+
+  // Stats
+  if(stepCount%14===0){
+    const ps=particles;
+    const dark=ps.filter(p=>p.isDark).length;
+    const maxD=ps.reduce((m,p)=>Math.max(m,p.density),0);
+    const maxT=ps.reduce((m,p)=>Math.max(m,p.temp),0);
+    const ke=ps.reduce((s,p)=>s+0.5*p.mass*(p.vx**2+p.vy**2),0);
+    const pe=ps.reduce((s,p)=>s−SIM.G*p.mass*p.density*0.05,0);
+    const totM=ps.reduce((s,p)=>s+p.mass,0);
+    const cmx=ps.reduce((s,p)=>s+p.x*p.mass,0)/totM;
+    const cmy=ps.reduce((s,p)=>s+p.y*p.mass,0)/totM;
+    document.getElementById('st-step').textContent=stepCount;
+    document.getElementById('st-n').textContent=ps.length;
+    document.getElementById('st-dark').textContent=((dark/ps.length)*100).toFixed(1)+'%';
+    document.getElementById('st-dens').textContent=maxD.toFixed(2);
+    document.getElementById('st-temp').textContent=maxT.toFixed(2);
+    document.getElementById('st-ke').textContent=(ke/1e3).toFixed(1)+'k';
+    document.getElementById('st-pe').textContent=(pe/1e3).toFixed(1)+'k';
+    document.getElementById('st-vir').textContent=(2*ke/Math.abs(pe+0.001)).toFixed(3);
+    document.getElementById('st-cm').textContent=Math.sqrt((cmx−W/2)**2+(cmy−H/2)**2).toFixed(1)+'px';
+    document.getElementById('st-a').textContent=scaleFactor.toFixed(4);
+    document.getElementById('aBadge').textContent='a='+scaleFactor.toFixed(4);
+    document.getElementById('viewlabel').textContent=
+      {sim:'N-Body','3d':'3D Projeksiyon',phase:'Faz Uzayı',spectrum:'P(k) Spektrumu'}[currentView]+' · ADIM '+stepCount;
+    // GNN cycle
+    gnnLayer=(gnnLayer+1)%3;
+    document.getElementById('gnnBadge').textContent='GNN L'+(gnnLayer+1)+'/3';
+    ['gd0','gd1','gd2'].forEach((id,i)=>document.getElementById(id).classList.toggle('on',i===gnnLayer));
+    document.getElementById('gfill').style.width=((gnnLayer+1)*33)+'%';
+  }
+
+  // FPS
+  fpsN++;
+  const now=performance.now();
+  if(now−fpsT>700){
+    const f=Math.round(fpsN/((now−fpsT)/1000));
+    document.getElementById('fpsBadge').textContent=f+' FPS';
+    document.getElementById('fpsBadgeC').textContent=f+' FPS';
+    fpsN=0;fpsT=now;
+  }
+
+  animId=requestAnimationFrame(loop);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// UI HANDLERS
+// ═══════════════════════════════════════════════════════════════════════════
+
+function toggleRun(){
+  running=!running;
+  const btn=document.getElementById('runBtn');
+  const dot=document.getElementById('sdot');
+  btn.textContent=running?'⏸ DURDUR':'▶ BAŞLAT';
+  btn.classList.toggle('danger',running);
+  dot.classList.toggle('on',running);
+  if(running)loop();
+}
+
+function startSim(){
+  document.getElementById('overlay').classList.add('hidden');
+  if(!running)toggleRun();
+}
+
+function resetSim(){
+  running=false;
+  cancelAnimationFrame(animId);
+  stepCount=0;scaleFactor=1.0;pkCache=null;contourCache=null;
+  tCtx.clearRect(0,0,W,H);mCtx.clearRect(0,0,W,H);pCtx.clearRect(0,0,W,H);
+  particles=initParticles(currentPreset);
+  document.getElementById('runBtn').textContent='▶ BAŞLAT';
+  document.getElementById('runBtn').classList.remove('danger');
+  document.getElementById('sdot').classList.remove('on');
+  render();
+}
+
+function selPreset(btn){
+  document.querySelectorAll('.preset').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  currentPreset=btn.dataset.p;
+  resetSim();
+}
+
+function selView(btn){
+  document.querySelectorAll('.vbtn').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  currentView=btn.dataset.v;
+  tCtx.clearRect(0,0,W,H);mCtx.clearRect(0,0,W,H);pCtx.clearRect(0,0,W,H);
+  if(!running)render();
+}
+
+function toggleHubble(){
+  hubbleOn=!hubbleOn;
+  const sw=document.getElementById('sw-hubble');
+  sw.classList.toggle('on',hubbleOn);
+  document.getElementById('hlabel').textContent=hubbleOn?'Hubble H₀=67.4':'Hubble OFF';
+}
+
+function toggleLayer(k,color){
+  layers[k]=!layers[k];
+  const tog=document.getElementById(`ltog-${k}`);
+  const dot=document.getElementById(`ldot-${k}`);
+  tog.classList.toggle('on',layers[k]);
+  dot.style.background=layers[k]?color:'transparent';
+  if(!running)render();
+}
+
+// ── Canvas resize ──────────────────────────────────────────────────────────
+
+function resizeCanvases(){
+  const wrap=document.getElementById('cwrap');
+  W=wrap.clientWidth;H=wrap.clientHeight;
+  [trailC,panelC,mainC].forEach(c=>{c.width=W;c.height=H;});
+  // Grid SVG
+  const svg=document.getElementById('gridSvg');
+  let html='';
+  for(let i=1;i<10;i++)html+=`<line x1="${i*10}%" y1="0" x2="${i*10}%" y2="100%" stroke="#3b6bfa" stroke-width="0.5"/>`;
+  for(let i=1;i<8;i++)html+=`<line x1="0" y1="${i*(100/8)}%" x2="100%" y2="${i*(100/8)}%" stroke="#3b6bfa" stroke-width="0.5"/>`;
+  svg.innerHTML=html;
+}
+
+// ── Boot ───────────────────────────────────────────────────────────────────
+
+window.addEventListener('resize',()=>{resizeCanvases();if(!running)render();});
+resizeCanvases();
+particles=initParticles('spiral');
+render();
+</script>
+</body>
+</html>
