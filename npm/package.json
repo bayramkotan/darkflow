@@ -1,6 +1,6 @@
 {
   "name": "darkflow",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "2D toy dark matter N-body simulator: NFW halos, Barnes-Hut gravity, adaptive leapfrog, SPH density, Hubble flow. Library and CLI.",
   "type": "module",
   "main": "./src/index.js",
@@ -14,6 +14,7 @@
   "files": [
     "bin",
     "src",
+    "web",
     "README.md",
     "LICENSE"
   ],
@@ -30,7 +31,8 @@
     "simulation",
     "barnes-hut",
     "nfw",
-    "astrophysics"
+    "astrophysics",
+    "visualization"
   ],
   "author": "Bayram Kotan",
   "license": "MIT",

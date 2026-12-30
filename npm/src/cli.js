@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { Simulation, PRESETS } from "./engine.js";
 import { version } from "./index.js";
+import { startServer, openBrowser } from "./serve.js";
 
 const USAGE = `darkflow ${version} - 2D toy dark matter N-body simulator
 
@@ -8,6 +9,8 @@ Usage:
   darkflow presets
   darkflow run [options]        run a simulation and print its statistics
   darkflow spectrum [options]   run a simulation and print its power spectrum P(k)
+  darkflow serve [--port N] [--host H] [--open]
+                                open the interactive web interface (default http://127.0.0.1:8321)
   darkflow -V | --version
 
 Options:
@@ -108,6 +111,34 @@ function cmdSpectrum(o) {
   }
 }
 
+function cmdServe(argv) {
+  let port = 8321;
+  let host = "127.0.0.1";
+  let open = false;
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "--port" || a === "--host") {
+      if (i + 1 >= argv.length) throw new Error(`${a} needs a value`);
+      if (a === "--port") port = parseInt(argv[++i], 10);
+      else host = argv[++i];
+    } else if (a === "--open") open = true;
+    else throw new Error(`unknown option ${a}`);
+  }
+  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error("invalid port");
+  startServer({ port, host }).then(
+    (server) => {
+      const url = `http://${host === "0.0.0.0" ? "localhost" : host}:${server.address().port}/`;
+      console.log(`DarkFlow ${version} web interface: ${url}`);
+      console.log("Press Ctrl+C to stop.");
+      if (open) openBrowser(url);
+    },
+    (err) => {
+      console.error(`darkflow: cannot start the server: ${err.message}`);
+      process.exitCode = 1;
+    },
+  );
+}
+
 export function main(argv) {
   const cmd = argv[0];
   try {
@@ -129,6 +160,10 @@ export function main(argv) {
     }
     if (cmd === "spectrum") {
       cmdSpectrum(parse(argv.slice(1)));
+      return 0;
+    }
+    if (cmd === "serve") {
+      cmdServe(argv.slice(1));
       return 0;
     }
     throw new Error(`unknown command '${cmd}'`);

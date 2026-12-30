@@ -23,6 +23,18 @@ Presets: `halo`, `spiral`, `merger`, `collapse`.
 
 The model is 2D, uses arbitrary units with G = 1, and is meant for learning and visualisation, not for production cosmology.
 
+## Web interface
+
+The npm package ships an interactive interface that runs the same engine in your browser:
+particle view, density map with contours, phase-space diagram, power spectrum P(k),
+and live energy and virial charts.
+
+```
+npx darkflow serve --open
+```
+
+It listens on `127.0.0.1:8321` by default (`--port`, `--host`). Nothing leaves your machine.
+
 ## Command line
 
 ```
