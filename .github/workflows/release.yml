@@ -17,6 +17,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Web interface files are identical in all three packages
+        run: |
+          for f in index.html favicon.svg; do
+            cmp npm/web/$f python/src/darkflow/web/$f
+            cmp npm/web/$f rust/web/$f
+          done
+          cmp npm/src/engine.js python/src/darkflow/web/engine.js
+          cmp npm/src/engine.js rust/web/engine.js
       - name: Compare tag with every package version
         run: |
           tag="${GITHUB_REF_NAME#v}"
@@ -56,6 +64,7 @@ jobs:
           "$bin/python" -m pip install dist/*.whl
           "$bin/darkflow" --version
           "$bin/darkflow" run --preset halo -n 60 --steps 10 --json > /dev/null
+          "$bin/python" -c "from importlib import resources; import darkflow; assert resources.files('darkflow').joinpath('web','index.html').is_file()"
 
   test-rust:
     name: Test Rust (${{ matrix.os }})

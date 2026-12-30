@@ -85,3 +85,33 @@ fn cargo_search_output_is_parsed() {
     assert_eq!(parse_cargo_search("darkflow-sim = \"1.0.0\"\n", "darkflow"), None);
     assert_eq!(parse_cargo_search("", "darkflow"), None);
 }
+
+#[test]
+fn web_routes() {
+    use darkflow::web::route;
+    let (status, ctype, body) = route("GET", "/");
+    assert_eq!(status, "200 OK");
+    assert!(ctype.starts_with("text/html"));
+    assert!(body.contains("DarkFlow") && body.contains("from \"/engine.js\""));
+    assert!(route("GET", "/engine.js").2.contains("export class Simulation"));
+    assert_eq!(route("GET", "/api/version").2, format!("{{\"version\":\"{}\"}}", darkflow::VERSION));
+    for bad in ["/Cargo.toml", "/%2e%2e/Cargo.toml", "/src/lib.rs", "/nope"] {
+        assert_eq!(route("GET", bad).0, "404 Not Found", "{}", bad);
+    }
+    assert_eq!(route("POST", "/").0, "405 Method Not Allowed");
+}
+
+#[test]
+fn web_server_answers_over_tcp() {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || darkflow::web::serve(listener));
+    let mut s = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+    s.write_all(b"GET /api/version HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
+    let mut out = String::new();
+    s.read_to_string(&mut out).unwrap();
+    assert!(out.starts_with("HTTP/1.1 200 OK"));
+    assert!(out.contains("Content-Security-Policy"));
+    assert!(out.ends_with(&format!("{{\"version\":\"{}\"}}", darkflow::VERSION)));
+}

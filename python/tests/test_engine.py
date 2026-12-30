@@ -121,3 +121,38 @@ class UpdateTests(unittest.TestCase):
             call.assert_not_called()
         with mock.patch.object(update, "latest_version", side_effect=OSError("offline")):
             self.assertEqual(update.run_update(), 2)
+
+
+class ServeTests(unittest.TestCase):
+    def test_serves_only_the_interface(self):
+        import threading
+        import urllib.error
+        import urllib.request
+
+        from darkflow.serve import make_server
+
+        server = make_server("127.0.0.1", 0)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{server.server_address[1]}"
+        try:
+            with urllib.request.urlopen(base + "/") as r:
+                self.assertEqual(r.status, 200)
+                self.assertIn("text/html", r.headers["Content-Type"])
+                body = r.read().decode()
+                self.assertIn("DarkFlow", body)
+                self.assertIn('from "/engine.js"', body)
+            with urllib.request.urlopen(base + "/engine.js") as r:
+                self.assertIn("javascript", r.headers["Content-Type"])
+                self.assertIn("export class Simulation", r.read().decode())
+            with urllib.request.urlopen(base + "/api/version") as r:
+                self.assertEqual(json.load(r), {"version": __version__})
+            for bad in ("/pyproject.toml", "/%2e%2e/engine.py", "/nope", "/web/index.html"):
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(base + bad)
+                self.assertEqual(ctx.exception.code, 404, bad)
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_bad_port(self):
+        self.assertEqual(main(["serve", "--port", "99999"]), 2)

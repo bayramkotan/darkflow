@@ -8,6 +8,8 @@ Usage:
   darkflow presets
   darkflow run [options]        run a simulation and print its statistics
   darkflow spectrum [options]   run a simulation and print its power spectrum P(k)
+  darkflow serve [--port N] [--host H] [--open]
+                                open the interactive web interface (default http://127.0.0.1:8321)
   darkflow update [--check]     install the newest release from crates.io (--check only looks)
   darkflow -V | --version
 
@@ -205,6 +207,43 @@ fn cmd_update(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+fn cmd_serve(args: &[String]) -> Result<(), String> {
+    let mut port: u16 = 8321;
+    let mut host = "127.0.0.1".to_string();
+    let mut open = false;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--port" => {
+                i += 1;
+                port = args
+                    .get(i)
+                    .ok_or("--port needs a value")?
+                    .parse()
+                    .map_err(|_| "invalid port".to_string())?;
+            }
+            "--host" => {
+                i += 1;
+                host = args.get(i).ok_or("--host needs a value")?.clone();
+            }
+            "--open" => open = true,
+            other => return Err(format!("unknown option {}", other)),
+        }
+        i += 1;
+    }
+    let listener = std::net::TcpListener::bind((host.as_str(), port))
+        .map_err(|e| format!("cannot start the server: {}", e))?;
+    let shown = if host == "0.0.0.0" { "localhost" } else { host.as_str() };
+    let url = format!("http://{}:{}/", shown, listener.local_addr().map(|a| a.port()).unwrap_or(port));
+    println!("DarkFlow {} web interface: {}", VERSION, url);
+    println!("Press Ctrl+C to stop.");
+    if open {
+        darkflow::web::open_browser(&url);
+    }
+    darkflow::web::serve(listener);
+    Ok(())
+}
+
 fn run(args: &[String]) -> Result<(), String> {
     match args.first().map(String::as_str) {
         None | Some("-h") | Some("--help") => {
@@ -224,6 +263,7 @@ fn run(args: &[String]) -> Result<(), String> {
         Some("run") => cmd_run(&parse(&args[1..])?),
         Some("spectrum") => cmd_spectrum(&parse(&args[1..])?),
         Some("update") => cmd_update(&args[1..]),
+        Some("serve") => cmd_serve(&args[1..]),
         Some(other) => Err(format!("unknown command '{}'", other)),
     }
 }

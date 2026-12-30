@@ -24,6 +24,8 @@
 
 use std::f64::consts::PI;
 
+pub mod web;
+
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub const G: f64 = 1.0;

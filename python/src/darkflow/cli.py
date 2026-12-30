@@ -1,4 +1,4 @@
-"""Command line interface: ``darkflow presets | run | spectrum | update``."""
+"""Command line interface: ``darkflow presets | run | spectrum | serve | update``."""
 
 from __future__ import annotations
 
@@ -27,6 +27,14 @@ def cmd_update(args) -> int:
     from .update import run_update
 
     return run_update(check=args.check)
+
+
+def cmd_serve(args) -> int:
+    from .serve import run_serve
+
+    if not 0 <= args.port <= 65535:
+        raise ValueError("invalid port")
+    return run_serve(args.host, args.port, args.open)
 
 
 def cmd_presets(_args) -> int:
@@ -107,6 +115,12 @@ def main(argv=None) -> int:
     spec = sub.add_parser("spectrum", help="run a simulation and print its power spectrum P(k)")
     _add_sim_args(spec)
     spec.set_defaults(func=cmd_spectrum)
+
+    srv = sub.add_parser("serve", help="open the interactive web interface")
+    srv.add_argument("--port", type=int, default=8321)
+    srv.add_argument("--host", default="127.0.0.1")
+    srv.add_argument("--open", action="store_true", help="open the page in your browser")
+    srv.set_defaults(func=cmd_serve)
 
     upd = sub.add_parser("update", help="install the newest release from PyPI")
     upd.add_argument("--check", action="store_true", help="only report whether a newer version exists")
