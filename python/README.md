@@ -4,9 +4,11 @@ A small 2D toy model of dark matter structure formation, available as a Python p
 
 | Language | Install | Run |
 |----------|---------|-----|
-| Python | `pip install darkflow` | `darkflow run --preset spiral` |
+| Python | `pip install darkflowsim` | `darkflow run --preset spiral` |
 | Rust | `cargo install darkflow` | `darkflow run --preset spiral` |
 | JavaScript | `npx darkflow run --preset spiral` | `npm install -g darkflow` |
+
+The Python package is published as `darkflowsim` on PyPI (the name `darkflow` is not available there). The command and the import name stay `darkflow`.
 
 ## What it simulates
 
