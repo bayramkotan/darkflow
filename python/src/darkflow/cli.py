@@ -1,4 +1,4 @@
-"""Command line interface: ``darkflow presets | run | spectrum``."""
+"""Command line interface: ``darkflow presets | run | spectrum | update``."""
 
 from __future__ import annotations
 
@@ -21,6 +21,12 @@ def _add_sim_args(p: argparse.ArgumentParser) -> None:
 
 def _drift(e0: float, e: float) -> float:
     return (e - e0) / abs(e0) * 100.0 if e0 else 0.0
+
+
+def cmd_update(args) -> int:
+    from .update import run_update
+
+    return run_update(check=args.check)
 
 
 def cmd_presets(_args) -> int:
@@ -101,6 +107,10 @@ def main(argv=None) -> int:
     spec = sub.add_parser("spectrum", help="run a simulation and print its power spectrum P(k)")
     _add_sim_args(spec)
     spec.set_defaults(func=cmd_spectrum)
+
+    upd = sub.add_parser("update", help="install the newest release from PyPI")
+    upd.add_argument("--check", action="store_true", help="only report whether a newer version exists")
+    upd.set_defaults(func=cmd_update)
 
     args = parser.parse_args(argv)
     if not getattr(args, "func", None):

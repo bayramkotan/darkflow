@@ -68,6 +68,19 @@ sim.run(200);
 console.log(sim.stats());
 ```
 
+## Updating
+
+Every package can update itself:
+
+```
+darkflow update          # look up the newest release and install it
+darkflow update --check  # only report whether a newer version exists
+```
+
+It uses `pip` (or `pipx` when installed with pipx), `npm install -g` or `cargo install`, depending on the package you run.
+On Windows a running program cannot replace itself, so the command prints the line to run instead
+(`python -m pip install --upgrade darkflowsim` or `cargo install darkflow`).
+
 ## Repository layout
 
 ```

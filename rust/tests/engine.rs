@@ -65,3 +65,23 @@ fn csv_has_header_and_rows() {
     assert_eq!(lines.len(), 11);
     assert!(lines[0].starts_with("x,y,vx,vy"));
 }
+
+#[test]
+fn version_compare() {
+    use darkflow::is_newer;
+    assert!(is_newer("0.0.4", "0.0.3"));
+    assert!(is_newer("0.1.0", "0.0.9"));
+    assert!(is_newer("1.0", "0.9.9"));
+    assert!(!is_newer("0.0.3", "0.0.3"));
+    assert!(!is_newer("0.0.2", "0.0.3"));
+    assert!(!is_newer("0.0.3.0", "0.0.3"));
+}
+
+#[test]
+fn cargo_search_output_is_parsed() {
+    use darkflow::parse_cargo_search;
+    let out = "darkflow = \"0.0.3\"    # 2D toy dark matter simulator\nnote: to learn more about a package, run `cargo info <name>`\n";
+    assert_eq!(parse_cargo_search(out, "darkflow").as_deref(), Some("0.0.3"));
+    assert_eq!(parse_cargo_search("darkflow-sim = \"1.0.0\"\n", "darkflow"), None);
+    assert_eq!(parse_cargo_search("", "darkflow"), None);
+}

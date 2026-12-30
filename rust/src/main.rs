@@ -1,6 +1,6 @@
 use std::process::ExitCode;
 
-use darkflow::{Simulation, Stats, PRESETS, VERSION};
+use darkflow::{is_newer, parse_cargo_search, Simulation, Stats, PRESETS, VERSION};
 
 const USAGE: &str = "2D toy dark matter N-body simulator
 
@@ -8,6 +8,7 @@ Usage:
   darkflow presets
   darkflow run [options]        run a simulation and print its statistics
   darkflow spectrum [options]   run a simulation and print its power spectrum P(k)
+  darkflow update [--check]     install the newest release from crates.io (--check only looks)
   darkflow -V | --version
 
 Options:
@@ -160,6 +161,50 @@ fn cmd_spectrum(o: &Opts) -> Result<(), String> {
     Ok(())
 }
 
+fn cmd_update(args: &[String]) -> Result<(), String> {
+    let mut check = false;
+    for a in args {
+        match a.as_str() {
+            "--check" => check = true,
+            other => return Err(format!("unknown option {}", other)),
+        }
+    }
+    println!("darkflow {}", VERSION);
+    let out = std::process::Command::new("cargo")
+        .args(["search", "darkflow", "--limit", "1"])
+        .output()
+        .map_err(|e| format!("cannot run cargo: {}", e))?;
+    if !out.status.success() {
+        return Err("cannot reach crates.io (cargo search failed)".to_string());
+    }
+    let latest = parse_cargo_search(&String::from_utf8_lossy(&out.stdout), "darkflow")
+        .ok_or_else(|| "cannot read the latest version from cargo search".to_string())?;
+    if !is_newer(&latest, VERSION) {
+        println!("You already have the newest version.");
+        return Ok(());
+    }
+    println!("New version available: {}", latest);
+    if check {
+        println!("Run `darkflow update` to install it (cargo install darkflow).");
+        return Ok(());
+    }
+    if cfg!(windows) {
+        println!("Windows cannot replace a running program. Run this instead:");
+        println!("  cargo install darkflow");
+        return Ok(());
+    }
+    println!("Running: cargo install darkflow");
+    let status = std::process::Command::new("cargo")
+        .args(["install", "darkflow"])
+        .status()
+        .map_err(|e| format!("cannot run cargo: {}", e))?;
+    if !status.success() {
+        return Err("the install failed; try: cargo install darkflow".to_string());
+    }
+    println!("Updated. Run `darkflow --version` to confirm.");
+    Ok(())
+}
+
 fn run(args: &[String]) -> Result<(), String> {
     match args.first().map(String::as_str) {
         None | Some("-h") | Some("--help") => {
@@ -178,6 +223,7 @@ fn run(args: &[String]) -> Result<(), String> {
         }
         Some("run") => cmd_run(&parse(&args[1..])?),
         Some("spectrum") => cmd_spectrum(&parse(&args[1..])?),
+        Some("update") => cmd_update(&args[1..]),
         Some(other) => Err(format!("unknown command '{}'", other)),
     }
 }

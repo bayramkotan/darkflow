@@ -2,6 +2,7 @@ import { writeFileSync } from "node:fs";
 import { Simulation, PRESETS } from "./engine.js";
 import { version } from "./index.js";
 import { startServer, openBrowser } from "./serve.js";
+import { update } from "./update.js";
 
 const USAGE = `darkflow ${version} - 2D toy dark matter N-body simulator
 
@@ -11,6 +12,7 @@ Usage:
   darkflow spectrum [options]   run a simulation and print its power spectrum P(k)
   darkflow serve [--port N] [--host H] [--open]
                                 open the interactive web interface (default http://127.0.0.1:8321)
+  darkflow update [--check]     install the newest release from npm (--check only looks)
   darkflow -V | --version
 
 Options:
@@ -139,6 +141,17 @@ function cmdServe(argv) {
   );
 }
 
+function cmdUpdate(argv) {
+  let check = false;
+  for (const a of argv) {
+    if (a === "--check") check = true;
+    else throw new Error(`unknown option ${a}`);
+  }
+  update({ check }).then((code) => {
+    process.exitCode = code;
+  });
+}
+
 export function main(argv) {
   const cmd = argv[0];
   try {
@@ -160,6 +173,10 @@ export function main(argv) {
     }
     if (cmd === "spectrum") {
       cmdSpectrum(parse(argv.slice(1)));
+      return 0;
+    }
+    if (cmd === "update") {
+      cmdUpdate(argv.slice(1));
       return 0;
     }
     if (cmd === "serve") {

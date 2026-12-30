@@ -81,3 +81,43 @@ class CliTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UpdateTests(unittest.TestCase):
+    def test_version_compare(self):
+        from darkflow.update import is_newer, parse_version
+
+        self.assertEqual(parse_version("0.0.3"), (0, 0, 3))
+        self.assertTrue(is_newer("0.0.4", "0.0.3"))
+        self.assertTrue(is_newer("0.1.0", "0.0.9"))
+        self.assertTrue(is_newer("1.0", "0.9.9"))
+        self.assertFalse(is_newer("0.0.3", "0.0.3"))
+        self.assertFalse(is_newer("0.0.2", "0.0.3"))
+        self.assertFalse(is_newer("0.0.3.0", "0.0.3"))
+        with self.assertRaises(ValueError):
+            parse_version("x")
+
+    def test_install_command(self):
+        import sys
+        from unittest import mock
+
+        from darkflow import update
+
+        with mock.patch.object(sys, "prefix", "/home/u/.local/share/pipx/venvs/darkflowsim"):
+            self.assertEqual(update.install_command(), ["pipx", "upgrade", "darkflowsim"])
+        with mock.patch.object(sys, "prefix", "/usr"):
+            self.assertEqual(update.install_command()[1:], ["-m", "pip", "install", "--upgrade", "darkflowsim"])
+
+    def test_update_paths(self):
+        from unittest import mock
+
+        from darkflow import update, __version__
+
+        with mock.patch.object(update, "latest_version", return_value=__version__):
+            self.assertEqual(update.run_update(), 0)
+        with mock.patch.object(update, "latest_version", return_value="99.0.0"), \
+                mock.patch.object(update.subprocess, "call") as call:
+            self.assertEqual(update.run_update(check=True), 0)
+            call.assert_not_called()
+        with mock.patch.object(update, "latest_version", side_effect=OSError("offline")):
+            self.assertEqual(update.run_update(), 2)

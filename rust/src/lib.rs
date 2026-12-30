@@ -48,6 +48,39 @@ pub const PRESETS: [(&str, &str); 4] = [
     ("collapse", "Cold uniform disc collapsing under its own gravity"),
 ];
 
+fn parse_version(v: &str) -> Vec<u64> {
+    v.split(['-', '+'])
+        .next()
+        .unwrap_or("")
+        .split('.')
+        .map(|p| p.trim().parse().unwrap_or(0))
+        .collect()
+}
+
+/// True when version `latest` is newer than `current` (numeric parts only).
+pub fn is_newer(latest: &str, current: &str) -> bool {
+    let a = parse_version(latest);
+    let b = parse_version(current);
+    for i in 0..a.len().max(b.len()) {
+        let x = a.get(i).copied().unwrap_or(0);
+        let y = b.get(i).copied().unwrap_or(0);
+        if x != y {
+            return x > y;
+        }
+    }
+    false
+}
+
+/// Pull the version of crate `name` out of `cargo search` output.
+pub fn parse_cargo_search(output: &str, name: &str) -> Option<String> {
+    let prefix = format!("{} = \"", name);
+    output
+        .lines()
+        .find_map(|line| line.strip_prefix(&prefix))
+        .and_then(|rest| rest.split('"').next())
+        .map(str::to_string)
+}
+
 /// mulberry32: tiny, seedable and identical in Python, Rust and JS.
 pub struct Rng {
     a: u32,

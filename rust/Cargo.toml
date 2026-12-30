@@ -1,6 +1,6 @@
 [package]
 name = "darkflow"
-version = "0.0.3"
+version = "0.0.4"
 edition = "2021"
 rust-version = "1.74"
 description = "2D toy dark matter N-body simulator: NFW halos, Barnes-Hut gravity, adaptive leapfrog, SPH density, Hubble flow. Library and CLI."
