@@ -1,0 +1,68 @@
+# DarkFlow
+
+A small 2D toy model of dark matter structure formation, available as a Python package, a Rust crate and an npm package. All three run the same algorithm and give the same numbers for the same seed.
+
+| Language | Install | Run |
+|----------|---------|-----|
+| Python | `pip install darkflow` | `darkflow run --preset spiral` |
+| Rust | `cargo install darkflow` | `darkflow run --preset spiral` |
+| JavaScript | `npx darkflow run --preset spiral` | `npm install -g darkflow` |
+
+## What it simulates
+
+- NFW-profile dark matter halos, sampled from the exact enclosed-mass function
+- Barnes-Hut quadtree gravity (opening angle 0.5) with Plummer softening
+- Adaptive global time step and a kick-drift-kick leapfrog
+- Gaussian-kernel SPH density and a toy baryon temperature field
+- Optional Hubble flow
+- Radially binned power spectrum P(k)
+
+Presets: `halo`, `spiral`, `merger`, `collapse`.
+
+The model is 2D, uses arbitrary units with G = 1, and is meant for learning and visualisation, not for production cosmology.
+
+## Command line
+
+```
+darkflow presets
+darkflow run --preset merger -n 400 --steps 500 --seed 7
+darkflow run --preset halo --json
+darkflow run --preset spiral --csv particles.csv
+darkflow spectrum --preset collapse
+```
+
+## Library
+
+```python
+from darkflow import Simulation
+
+sim = Simulation("spiral", n=300, seed=1)
+sim.run(200)
+print(sim.stats())
+```
+
+```rust
+let mut sim = darkflow::Simulation::new("spiral", 300, 1, 0.0).unwrap();
+sim.run(200);
+println!("{:?}", sim.stats());
+```
+
+```js
+import { Simulation } from "darkflow";
+const sim = new Simulation("spiral", 300, 1);
+sim.run(200);
+console.log(sim.stats());
+```
+
+## Repository layout
+
+```
+python/   PyPI package
+rust/     crates.io package
+npm/      npm package
+DarkFlow.html, DarkFlow.jsx   interactive web version
+```
+
+## License
+
+MIT

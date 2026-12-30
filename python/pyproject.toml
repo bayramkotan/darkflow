@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "darkflow"
+version = "0.0.1"
+description = "2D toy dark matter N-body simulator: NFW halos, Barnes-Hut gravity, adaptive leapfrog, SPH density, Hubble flow. Library and CLI."
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Bayram Kotan" }]
+keywords = ["dark-matter", "n-body", "cosmology", "simulation", "barnes-hut", "nfw", "astrophysics"]
+classifiers = [
+  "Development Status :: 2 - Pre-Alpha",
+  "Intended Audience :: Education",
+  "Intended Audience :: Science/Research",
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering :: Astronomy",
+  "Topic :: Scientific/Engineering :: Physics",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/bayramkotan/darkflow"
+Repository = "https://github.com/bayramkotan/darkflow"
+Issues = "https://github.com/bayramkotan/darkflow/issues"
+
+[project.scripts]
+darkflow = "darkflow.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

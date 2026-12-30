@@ -1,0 +1,22 @@
+# build output
+__pycache__/
+*.egg-info/
+build/
+dist/
+target/
+node_modules/
+Cargo.lock
+*.tgz
+
+# private working documents: they live locally and on Yandex.Disk only
+docs/*_Handoff.md
+docs/*_TODO.md
+*_Handoff*.md
+*_TODO*.md
+TODO.md
+
+# editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

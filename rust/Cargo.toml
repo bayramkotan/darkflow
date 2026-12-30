@@ -1,0 +1,22 @@
+[package]
+name = "darkflow"
+version = "0.0.1"
+edition = "2021"
+rust-version = "1.74"
+description = "2D toy dark matter N-body simulator: NFW halos, Barnes-Hut gravity, adaptive leapfrog, SPH density, Hubble flow. Library and CLI."
+license = "MIT"
+readme = "README.md"
+repository = "https://github.com/bayramkotan/darkflow"
+homepage = "https://github.com/bayramkotan/darkflow"
+authors = ["Bayram Kotan"]
+keywords = ["dark-matter", "n-body", "cosmology", "simulation", "astrophysics"]
+categories = ["science", "simulation", "command-line-utilities"]
+include = ["src/**/*", "tests/**/*", "README.md", "LICENSE", "Cargo.toml"]
+
+[lib]
+name = "darkflow"
+path = "src/lib.rs"
+
+[[bin]]
+name = "darkflow"
+path = "src/main.rs"

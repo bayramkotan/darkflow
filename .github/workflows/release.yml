@@ -1,0 +1,172 @@
+name: Release
+run-name: "${{ github.ref_name }}: PyPI + crates.io + npm"
+
+# One run per release: triggered only by a version tag (vX.Y.Z).
+# Tests run first; the three publish jobs use Trusted Publishing (OIDC), no tokens.
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: Versions match the tag
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare tag with every package version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          py=$(grep -m1 '^version' python/pyproject.toml | sed -E 's/.*"(.*)".*/\1/')
+          pyi=$(grep -m1 '^__version__' python/src/darkflow/__init__.py | sed -E 's/.*"(.*)".*/\1/')
+          rs=$(grep -m1 '^version' rust/Cargo.toml | sed -E 's/.*"(.*)".*/\1/')
+          js=$(node -p "require('./npm/package.json').version")
+          echo "tag=$tag pyproject=$py __init__=$pyi cargo=$rs npm=$js"
+          for v in "$py" "$pyi" "$rs" "$js"; do
+            if [ "$v" != "$tag" ]; then echo "version mismatch: $v != $tag"; exit 1; fi
+          done
+
+  test-python:
+    name: Test Python (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        working-directory: python
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip build
+      - run: python -m pip install -e .
+      - run: python -m unittest discover -s tests -v
+      - run: python -m build
+      - name: Smoke test the built wheel
+        shell: bash
+        run: |
+          python -m venv /tmp/wheeltest
+          if [ -d /tmp/wheeltest/Scripts ]; then bin=/tmp/wheeltest/Scripts; else bin=/tmp/wheeltest/bin; fi
+          "$bin/python" -m pip install dist/*.whl
+          "$bin/darkflow" --version
+          "$bin/darkflow" run --preset halo -n 60 --steps 10 --json > /dev/null
+
+  test-rust:
+    name: Test Rust (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test
+      - run: cargo run --quiet -- run --preset halo -n 60 --steps 10 --json
+      - name: Packaging dry run
+        if: matrix.os == 'ubuntu-latest'
+        run: cargo publish --dry-run
+
+  test-node:
+    name: Test Node (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        working-directory: npm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm test
+      - run: node bin/darkflow.js run --preset halo -n 60 --steps 10 --json
+      - name: Packaging dry run
+        if: matrix.os == 'ubuntu-latest'
+        run: npm pack --dry-run
+
+  publish-pypi:
+    name: Publish to PyPI
+    needs: [version, test-python, test-rust, test-node]
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/darkflow
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip build
+      - run: python -m build
+        working-directory: python
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: python/dist
+
+  publish-crates:
+    name: Publish to crates.io
+    needs: [version, test-python, test-rust, test-node]
+    runs-on: ubuntu-latest
+    environment:
+      name: crates-io
+      url: https://crates.io/crates/darkflow
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: rust-lang/crates-io-auth-action@v1
+        id: auth
+      - run: cargo publish
+        working-directory: rust
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+
+  publish-npm:
+    name: Publish to npm
+    needs: [version, test-python, test-rust, test-node]
+    runs-on: ubuntu-latest
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/darkflow
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+      - name: Trusted publishing needs npm >= 11.5.1
+        run: npm install -g npm@^11.5.1
+      - run: npm publish --access public
+        working-directory: npm
+
+  github-release:
+    name: GitHub release
+    needs: [publish-pypi, publish-crates, publish-npm]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create the release page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes
